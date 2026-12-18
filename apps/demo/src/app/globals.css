@@ -1,13 +1,30 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
-  --cr-blue: #1470CC;
-  --cr-ocean: #065F9A;
-  --cr-mint: #00F996;
-  --cr-forest: #064E3B;
-  --cr-slate: #322A42;
-  --cr-surface: #F5F8FA;
-  --cr-border: #E6E8EA;
+  --wb-bg: #060C10;
+  --wb-header: #050C10;
+  --wb-surface: #0B151D;
+  --wb-surface-deep: #08121A;
+  --wb-tile: #101E28;
+  --wb-border: #1C2C39;
+  --wb-border-strong: #2E4050;
+  --wb-accent: #2563EB;
+  --wb-accent-hover: #1D4ED8;
+  --wb-accent-pressed: #1E40AF;
+  --wb-accent-ice: #8FB7FF;
+  --wb-accent-soft: #93C5FD;
+  --wb-text: #F1F6F7;
+  --wb-text-secondary: #B5C8D5;
+  --wb-text-muted: #7D95A7;
+  --wb-light-bg: #FFFFFF;
+  --wb-light-border: #DEDEDE;
+  --wb-light-ink: #0A0A0A;
+  --wb-light-muted: #525252;
 }
 
 * {
@@ -16,17 +33,58 @@
 
 html,
 body {
-  background-color: var(--cr-surface);
-  color: #0F172A;
-  font-family: "Inter", "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background-color: var(--wb-bg);
+  color: var(--wb-text);
+  font-family: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .font-display {
-  font-family: "DM Sans", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
+  font-family: "Hanken Grotesk", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+.font-mono-tech {
+  font-family: "JetBrains Mono", ui-monospace, monospace;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+/* Waybill-inspired dark dot-matrix telemetry surface */
+.wb-dot-grid {
+  background-color: #060C10;
+  background-image: radial-gradient(rgba(143, 183, 255, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Waybill-inspired architectural schematic grid (light surface) */
+.wb-blueprint-grid {
+  background-color: #FFFFFF;
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+/* Subtle cobalt glow for active nodes & telemetry focus */
+.wb-node-glow {
+  box-shadow: 0 0 0 1px rgba(37, 99, 235, 0.55), 0 0 28px rgba(37, 99, 235, 0.35);
+}
+
+/* Crisp custom scrollbars on dark panels */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #060C10;
+}
+::-webkit-scrollbar-thumb {
+  background: #1E3242;
+  border-radius: 2px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #2E4A60;
 }

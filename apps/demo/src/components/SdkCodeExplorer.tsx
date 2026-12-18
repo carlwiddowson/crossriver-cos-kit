@@ -187,96 +187,175 @@ const SNIPPETS: Record<SnippetKey, { title: string; subtitle: string; ts: string
   },
 };
 
+const SNIPPET_KEYS: SnippetKey[] = ["payout", "subledger", "webhook", "oauth"];
+
 export function SdkCodeExplorer() {
-  const [activeKey, setActiveKey] = useState<SnippetKey>("payout");
+  const [selectedKey, setSelectedKey] = useState<SnippetKey>("payout");
   const [lang, setLang] = useState<"ts" | "py">("ts");
   const [copied, setCopied] = useState(false);
 
-  const snippet = SNIPPETS[activeKey];
+  const snippet = SNIPPETS[selectedKey];
+  const activeIdx = SNIPPET_KEYS.indexOf(selectedKey);
   const code = lang === "ts" ? snippet.ts : snippet.py;
 
   async function handleCopy() {
-    await navigator.clipboard.writeText(code);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted environments
+    }
   }
 
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {(Object.keys(SNIPPETS) as SnippetKey[]).map((key) => {
-          const item = SNIPPETS[key];
-          const selected = key === activeKey;
-          return (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setActiveKey(key)}
-              className={`text-left rounded-2xl border p-4 transition ${
-                selected
-                  ? "border-[#1470CC] bg-[#1470CC]/5 shadow-sm"
-                  : "border-[#E6E8EA] bg-white hover:border-slate-300"
-              }`}
-            >
-              <div className="text-sm font-semibold text-slate-900">{item.title}</div>
-              <div className="mt-1 text-xs text-slate-500 line-clamp-2">{item.subtitle}</div>
-            </button>
-          );
-        })}
+    <div className="space-y-8">
+      {/* Section Heading */}
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between border-b border-[#1C2C39] pb-6">
+        <div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8FB7FF]">
+            [ 05 / SDK CODE EXPLORER ]
+          </div>
+          <h2 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-[-0.03em] text-white uppercase">
+            One API. TypeScript &amp; Python.
+          </h2>
+        </div>
+        <p className="max-w-md text-sm text-[#99AEBE] leading-relaxed">
+          Select an integration scenario to inspect production-ready SDK calls with automatic OAuth2
+          token refresh, idempotency keys, and HMAC-SHA256 webhook verification.
+        </p>
       </div>
 
-      <div className="rounded-2xl bg-[#322A42] text-slate-100 shadow-lg overflow-hidden border border-[#322A42]">
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 border-b border-white/10 bg-black/20">
-          <div className="flex items-center gap-2.5">
-            <Terminal className="h-4 w-4 text-[#00F996]" />
-            <span className="text-sm font-semibold text-white">{snippet.title}</span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="inline-flex rounded-xl bg-white/10 p-1">
+      {/* Waybill-style numbered stage selector + terminal code surface */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Left numbered stage list */}
+        <div className="lg:col-span-4 space-y-1">
+          {SNIPPET_KEYS.map((key, idx) => {
+            const item = SNIPPETS[key];
+            const active = key === selectedKey;
+            const num = String(idx + 1).padStart(2, "0");
+            return (
               <button
+                key={key}
                 type="button"
-                onClick={() => setLang("ts")}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  lang === "ts" ? "bg-[#1470CC] text-white" : "text-slate-300 hover:text-white"
-                }`}
+                onClick={() => setSelectedKey(key)}
+                className="group w-full text-left py-4 transition-colors"
               >
-                TypeScript SDK
+                <div className="flex items-start gap-4">
+                  <span
+                    className={`font-mono text-xs pt-1 tabular-nums transition-colors ${
+                      active ? "text-[#8FB7FF]" : "text-[#566C7E] group-hover:text-[#99AEBE]"
+                    }`}
+                  >
+                    {num}
+                  </span>
+                  <div className="flex-1 min-w-0">
+                    <div
+                      className={`text-base font-medium tracking-[-0.015em] transition-colors ${
+                        active ? "text-white" : "text-[#7D95A7] group-hover:text-[#CBD7DF]"
+                      }`}
+                    >
+                      {item.title}
+                    </div>
+                    <p
+                      className={`mt-1 text-xs leading-relaxed transition-colors ${
+                        active ? "text-[#99AEBE]" : "text-[#566C7E]"
+                      }`}
+                    >
+                      {item.subtitle}
+                    </p>
+                  </div>
+                </div>
+                {/* Waybill active underline bar */}
+                <div className="mt-4 ml-8 h-[2px] w-auto bg-[#1C2C39] overflow-hidden">
+                  <div
+                    className={`h-full bg-[#2563EB] transition-all duration-300 ${
+                      active ? "w-full" : "w-0 group-hover:w-1/3"
+                    }`}
+                  />
+                </div>
               </button>
-              <button
-                type="button"
-                onClick={() => setLang("py")}
-                className={`rounded-lg px-3 py-1 text-xs font-semibold transition ${
-                  lang === "py" ? "bg-[#1470CC] text-white" : "text-slate-300 hover:text-white"
-                }`}
-              >
-                Python SDK
-              </button>
-            </div>
+            );
+          })}
 
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-1.5 text-xs font-medium text-white hover:bg-white/20 transition"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[#00F996]" />
-                  Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy
-                </>
-              )}
-            </button>
+          <div className="pt-4 pl-8 font-mono text-[10px] uppercase tracking-[0.14em] text-[#566C7E]">
+            SELECT A SCENARIO TO INSPECT
           </div>
         </div>
 
-        <pre className="p-6 overflow-x-auto text-xs sm:text-sm leading-relaxed font-mono text-slate-100">
-          <code>{code}</code>
-        </pre>
+        {/* Right architectural frame with pitch-black code terminal */}
+        <div className="lg:col-span-8 rounded-[4px] border border-[#2E4050] bg-[#08121A] overflow-hidden">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1C2C39] bg-[#0B151D] px-5 py-3.5">
+            <div className="flex items-center gap-3">
+              <Terminal className="h-4 w-4 text-[#8FB7FF]" />
+              <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#CBD7DF]">
+                STAGE {String(activeIdx + 1).padStart(2, "0")} / {lang === "ts" ? "TYPESCRIPT.TS" : "PYTHON.PY"}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <div className="inline-flex rounded-[4px] border border-[#1C2C39] bg-[#060C10] p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLang("ts")}
+                  className={`rounded-[3px] px-3 py-1 font-mono text-[11px] font-medium transition-colors ${
+                    lang === "ts"
+                      ? "bg-[#2563EB] text-white"
+                      : "text-[#7D95A7] hover:text-white"
+                  }`}
+                >
+                  TypeScript SDK
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLang("py")}
+                  className={`rounded-[3px] px-3 py-1 font-mono text-[11px] font-medium transition-colors ${
+                    lang === "py"
+                      ? "bg-[#2563EB] text-white"
+                      : "text-[#7D95A7] hover:text-white"
+                  }`}
+                >
+                  Python SDK
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#2E4050] bg-[#101E28] px-3 py-1.5 font-mono text-[11px] text-[#E2EAF1] hover:border-[#8FB7FF]/60 hover:text-white transition-colors"
+              >
+                {copied ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#8FB7FF]" />
+                    <span>COPIED</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>COPY</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+
+          <div className="bg-[#05090D] p-6 overflow-x-auto">
+            <pre className="font-mono text-xs sm:text-[13px] leading-relaxed text-[#E2EAF1]">
+              <code>{code}</code>
+            </pre>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#1C2C39] bg-[#0B151D] px-5 py-3 font-mono text-[11px] text-[#7D95A7]">
+            <span>
+              {lang === "ts"
+                ? "PACKAGE: crossriver-cos-sdk (ESM + CJS + Zod)"
+                : "PACKAGE: crossriver-cos (httpx + Pydantic v2)"}
+            </span>
+            <span className="text-[#8FB7FF]">
+              {lang === "ts" ? "npm i crossriver-cos-sdk" : "pip install crossriver-cos"}
+            </span>
+          </div>
+        </div>
       </div>
     </div>
   );
