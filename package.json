@@ -1,0 +1,19 @@
+{
+  "name": "crossriver-cos-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source TypeScript & Python SDKs + Marketplace Subledger Demo for Cross River COS",
+  "scripts": {
+    "setup": "npm --prefix packages/sdk-ts install && npm --prefix packages/sdk-ts run build && npm --prefix apps/demo install",
+    "dev": "npm --prefix packages/sdk-ts run build && npm --prefix apps/demo run dev",
+    "test:ts": "npm --prefix packages/sdk-ts test",
+    "build:ts": "npm --prefix packages/sdk-ts run build",
+    "test:py": "packages/sdk-py/.venv/bin/pytest -v packages/sdk-py/tests",
+    "build:demo": "npm --prefix apps/demo run build",
+    "dev:demo": "npm --prefix apps/demo run dev"
+  },
+  "engines": {
+    "node": ">=18.18"
+  },
+  "license": "MIT"
+}
