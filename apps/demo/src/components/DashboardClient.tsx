@@ -348,9 +348,6 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1470CC] to-[#065F9A] text-white shadow-sm">
-                <Building2 className="h-5 w-5" />
-              </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="font-display text-base font-bold tracking-tight text-slate-900">
