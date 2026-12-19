@@ -332,3 +332,111 @@ def test_resources_and_validation() -> None:
             amount_cents=0,
             destination={"recipient_name": "Invalid"},
         )
+
+
+def test_fednow_xrpl_cross_border_settlement_and_validation() -> None:
+    sample_settlement = {
+        "id": "cbs_fn_xrpl_py01",
+        "receiptId": "rcpt_fn_xrpl_py01",
+        "corridor": "US_UK",
+        "idempotencyKey": "idem_py_cbs_01",
+        "sourceSubledgerId": "sub_apex_02",
+        "masterAccountNumber": "8900000001",
+        "amountCents": 25000000,
+        "feeCents": 5,
+        "currency": "USD",
+        "remittanceData": "London commodity escrow release",
+        "leg1FedNow": {
+            "rail": "FEDNOW",
+            "messageType": "pain.013",
+            "fundingMode": "PAIN_013_RFP",
+            "uetr": "b29a4f88-1122-4c3d-9e8f-1234567890ab",
+            "fednowMessageId": "FN20261219021214891000002",
+            "rfpId": "rfp_88201",
+            "senderBankName": "Cross River Bank (COS FBO)",
+            "senderRoutingNumber": "021214891",
+            "subledgerId": "sub_apex_02",
+            "subledgerAccountNumber": "8900001002",
+            "amountCents": 25000000,
+            "networkFeeUsd": "0.055",
+            "status": "settled",
+            "settledAt": "2026-12-19T12:05:01Z",
+        },
+        "leg2Xrpl": {
+            "rail": "XRPL_RLUSD",
+            "network": "XRPL",
+            "currency": "RLUSD",
+            "issuer": "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+            "destinationAddress": "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+            "destinationTag": 44012,
+            "recipientName": "Thames Metals Clearing Ltd",
+            "amountRlusd": "250000.00",
+            "xrplTxHash": "F0E1D2C3B4A5968778695A4B3C2D1E0FF0E1D2C3B4A5968778695A4B3C2D1E0F",
+            "ledgerIndex": 94821512,
+            "networkFeeDrops": "10",
+            "escrowEnabled": True,
+            "escrowCondition": "A0258020E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855810100",
+            "escrowSequence": 40192,
+            "status": "escrowed",
+            "settledAt": "2026-12-19T12:05:04Z",
+        },
+        "uetr": "b29a4f88-1122-4c3d-9e8f-1234567890ab",
+        "xrplTxHash": "F0E1D2C3B4A5968778695A4B3C2D1E0FF0E1D2C3B4A5968778695A4B3C2D1E0F",
+        "ledgerIndex": 94821512,
+        "receiptHash": "5e884898da28047151d0e56f8dc6292773603d0d6aabbdd62a11ef721d1542d8",
+        "totalSettlementMs": 4120,
+        "status": "leg2_escrowed",
+        "createdAt": "2026-12-19T12:05:00Z",
+        "settledAt": "2026-12-19T12:05:04Z",
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path.endswith("/connect/token"):
+            return httpx.Response(200, json={"access_token": "tok_py_cbs", "expires_in": 3600})
+        if request.url.path.endswith("/v1/payments/cross-border") and request.method == "POST":
+            return httpx.Response(201, json=sample_settlement)
+        if request.url.path.endswith("/v1/payments/cross-border") and request.method == "GET":
+            return httpx.Response(200, json={"data": [sample_settlement], "hasMore": False, "total": 1})
+        return httpx.Response(200, json={"data": [], "hasMore": False})
+
+    cos = make_client(handler)
+    created = cos.payments.create_cross_border_settlement(
+        source_subledger_id="sub_apex_02",
+        corridor="US_UK",
+        funding_mode="PAIN_013_RFP",
+        amount_cents=25000000,
+        recipient_name="Thames Metals Clearing Ltd",
+        destination_address="rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+        destination_tag=44012,
+        escrow_enabled=True,
+        remittance_data="London commodity escrow release",
+        idempotency_key="idem_py_cbs_01",
+    )
+    assert created.receipt_id == "rcpt_fn_xrpl_py01"
+    assert created.leg1_fed_now.rfp_id == "rfp_88201"
+    assert created.leg2_xrpl.escrow_enabled is True
+    assert created.leg2_xrpl.network_fee_drops == "10"
+
+    listed = cos.payments.list_cross_border_settlements(corridor="US_UK")
+    assert len(listed.data) == 1
+    assert listed.data[0].xrpl_tx_hash == sample_settlement["xrplTxHash"]
+
+    # Exceeds FedNow $10,000,000 network limit
+    with pytest.raises(CosValidationError):
+        cos.payments.create_cross_border_settlement(
+            source_subledger_id="sub_apex_02",
+            corridor="US_UK",
+            amount_cents=1_000_000_001,
+            recipient_name="Over Limit Ltd",
+            destination_address="rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+        )
+
+    # Invalid XRPL r-address
+    with pytest.raises(CosValidationError):
+        cos.payments.create_cross_border_settlement(
+            source_subledger_id="sub_apex_02",
+            corridor="US_EU",
+            amount_cents=10000,
+            recipient_name="Invalid Wallet",
+            destination_address="0xdeadbeef",
+        )

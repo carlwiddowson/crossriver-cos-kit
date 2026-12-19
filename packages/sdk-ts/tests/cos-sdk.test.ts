@@ -415,3 +415,122 @@ describe("Resource clients & Zod validation", () => {
     ).rejects.toBeInstanceOf(CosValidationError);
   });
 });
+
+describe("FedNow <-> XRPL/RLUSD Two-Leg Cross-Border Settlements", () => {
+  it("creates, lists, and validates FedNow <-> XRPL/RLUSD settlements against the $10M limit", async () => {
+    const sampleSettlement = {
+      id: "cbs_fn_xrpl_01",
+      receiptId: "rcpt_fn_xrpl_01",
+      corridor: "US_SG",
+      idempotencyKey: "idem_cbs_001",
+      sourceSubledgerId: "sub_nova_01",
+      masterAccountNumber: "8900000001",
+      amountCents: 12500000,
+      feeCents: 5,
+      currency: "USD",
+      remittanceData: "SG supplier invoice #INV-8841",
+      leg1FedNow: {
+        rail: "FEDNOW",
+        messageType: "pacs.008",
+        fundingMode: "PACS_008",
+        uetr: "8a562c67-ca16-48ba-b074-65581be6f001",
+        fednowMessageId: "FN20261219021214891000001",
+        senderBankName: "Cross River Bank (COS FBO)",
+        senderRoutingNumber: "021214891",
+        subledgerId: "sub_nova_01",
+        subledgerAccountNumber: "8900001001",
+        amountCents: 12500000,
+        networkFeeUsd: "0.045",
+        status: "settled",
+        settledAt: "2026-12-19T12:00:01Z",
+      },
+      leg2Xrpl: {
+        rail: "XRPL_RLUSD",
+        network: "XRPL",
+        currency: "RLUSD",
+        issuer: "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De",
+        destinationAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+        destinationTag: 8841,
+        recipientName: "Straits Precision Pte Ltd",
+        amountRlusd: "125000.00",
+        xrplTxHash: "A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90",
+        ledgerIndex: 94821405,
+        networkFeeDrops: "10",
+        escrowEnabled: false,
+        status: "settled",
+        settledAt: "2026-12-19T12:00:04Z",
+      },
+      uetr: "8a562c67-ca16-48ba-b074-65581be6f001",
+      xrplTxHash: "A1B2C3D4E5F60718293A4B5C6D7E8F90A1B2C3D4E5F60718293A4B5C6D7E8F90",
+      ledgerIndex: 94821405,
+      receiptHash: "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
+      totalSettlementMs: 3840,
+      status: "settled",
+      createdAt: "2026-12-19T12:00:00Z",
+      settledAt: "2026-12-19T12:00:04Z",
+    };
+
+    const mockFetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.endsWith("/connect/token")) {
+        return jsonResponse({ access_token: "tok_cbs", token_type: "Bearer", expires_in: 3600 });
+      }
+      if (url.endsWith("/v1/payments/cross-border") && init?.method === "POST") {
+        return jsonResponse(sampleSettlement, 201);
+      }
+      if (url.includes("/v1/payments/cross-border") && init?.method === "GET") {
+        return jsonResponse({ data: [sampleSettlement], hasMore: false, total: 1 });
+      }
+      return jsonResponse({ data: [], hasMore: false });
+    });
+
+    const cos = new CosClient({
+      environment: "simulator",
+      clientId: "cid",
+      clientSecret: "csec",
+      fetch: mockFetch as unknown as typeof fetch,
+    });
+
+    const created = await cos.payments.createCrossBorderSettlement({
+      sourceSubledgerId: "sub_nova_01",
+      corridor: "US_SG",
+      fundingMode: "PACS_008",
+      amountCents: 12500000,
+      recipientName: "Straits Precision Pte Ltd",
+      destinationAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+      destinationTag: 8841,
+      remittanceData: "SG supplier invoice #INV-8841",
+      idempotencyKey: "idem_cbs_001",
+    });
+    expect(created.receiptId).toBe("rcpt_fn_xrpl_01");
+    expect(created.uetr).toBe("8a562c67-ca16-48ba-b074-65581be6f001");
+    expect(created.leg2Xrpl.currency).toBe("RLUSD");
+    expect(created.leg2Xrpl.networkFeeDrops).toBe("10");
+
+    const listed = await cos.payments.listCrossBorderSettlements({ corridor: "US_SG" });
+    expect(listed.data).toHaveLength(1);
+    expect(listed.data[0]?.xrplTxHash).toBe(sampleSettlement.xrplTxHash);
+
+    // Exceeds FedNow $10,000,000 network limit -> throws CosValidationError before network call
+    await expect(
+      cos.payments.createCrossBorderSettlement({
+        sourceSubledgerId: "sub_nova_01",
+        corridor: "US_SG",
+        amountCents: 1_000_000_001,
+        recipientName: "Over Limit Corp",
+        destinationAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+      })
+    ).rejects.toBeInstanceOf(CosValidationError);
+
+    // Invalid XRPL address -> throws CosValidationError
+    await expect(
+      cos.payments.createCrossBorderSettlement({
+        sourceSubledgerId: "sub_nova_01",
+        corridor: "US_EU",
+        amountCents: 50000,
+        recipientName: "Bad Wallet",
+        destinationAddress: "0x1234567890abcdef",
+      })
+    ).rejects.toBeInstanceOf(CosValidationError);
+  });
+});

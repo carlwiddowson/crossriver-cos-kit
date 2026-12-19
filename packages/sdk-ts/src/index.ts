@@ -28,6 +28,6 @@ export * from "./types.js";
 export { CustomersResource } from "./resources/customers.js";
 export { AccountsResource, type MasterAccountOverview } from "./resources/accounts.js";
 export { SubledgersResource } from "./resources/subledgers.js";
-export { PaymentsResource, type ListPaymentsParams } from "./resources/payments.js";
+export { PaymentsResource, type ListPaymentsParams, type ListCrossBorderSettlementsParams } from "./resources/payments.js";
 export { CardsResource } from "./resources/cards.js";
 export { WebhooksResource, type RegisterWebhookInput } from "./resources/webhooks.js";

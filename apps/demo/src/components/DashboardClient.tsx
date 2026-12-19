@@ -20,6 +20,7 @@ import {
   Zap,
 } from "lucide-react";
 import type {
+  CrossBorderSettlement,
   MasterAccountOverview,
   Payment,
   PaymentRail,
@@ -27,15 +28,17 @@ import type {
   WebhookEvent,
 } from "crossriver-cos-sdk";
 import { CreateSubledgerModal } from "./CreateSubledgerModal";
+import { FedNowXrplTab } from "./FedNowXrplTab";
 import { SdkCodeExplorer } from "./SdkCodeExplorer";
 
-type TabKey = "overview" | "subledgers" | "payouts" | "webhooks" | "sdk";
+type TabKey = "overview" | "subledgers" | "payouts" | "fednow-xrpl" | "webhooks" | "sdk";
 
 interface DashboardData {
   environment: string;
   masterOverview: MasterAccountOverview;
   subledgers: Subledger[];
   payments: Payment[];
+  crossBorderSettlements: CrossBorderSettlement[];
   webhookEvents: WebhookEvent[];
 }
 
@@ -447,6 +450,7 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
     { key: "overview", label: "Overview" },
     { key: "subledgers", label: "Subledgers", count: String(data.subledgers.length) },
     { key: "payouts", label: "Payouts", count: String(data.payments.length) },
+    { key: "fednow-xrpl", label: "FedNow ↔ XRPL", count: String(data.crossBorderSettlements.length) },
     { key: "webhooks", label: "Webhooks", count: String(data.webhookEvents.length) },
     { key: "sdk", label: "SDK Explorer" },
   ];
@@ -1976,6 +1980,19 @@ export function DashboardClient({ initialData }: { initialData: DashboardData })
               </div>
             </div>
           </section>
+        )}
+
+        {/* ==================== TAB 4: FEDNOW <-> XRPL CROSS-BORDER ==================== */}
+        {activeTab === "fednow-xrpl" && (
+          <FedNowXrplTab
+            subledgers={data.subledgers}
+            settlements={data.crossBorderSettlements}
+            masterAccountNumber={masterAccount.masterAccountNumber}
+            routingNumber={masterAccount.routingNumber}
+            onRefresh={refreshData}
+            onToast={showToast}
+            onOpenWebhooks={() => setActiveTab("webhooks")}
+          />
         )}
 
         {/* ==================== TAB 5: SDK CODE EXPLORER ==================== */}

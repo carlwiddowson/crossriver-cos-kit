@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Terminal } from "lucide-react";
 
-type SnippetKey = "payout" | "subledger" | "oauth" | "webhook";
+type SnippetKey = "payout" | "crossborder" | "subledger" | "oauth" | "webhook";
 
 const SNIPPETS: Record<SnippetKey, { title: string; subtitle: string; ts: string; py: string }> = {
   payout: {
@@ -57,6 +57,67 @@ const SNIPPETS: Record<SnippetKey, { title: string; subtitle: string; ts: string
       '        remittance_data="Creator Q4 milestone instant payout",',
       '    )',
       '    print(payment.id, payment.status, payment.uetr)',
+    ].join("\n"),
+  },
+  crossborder: {
+    title: "Two-Leg Cross-Border Settlement (FedNow ↔ XRPL RLUSD)",
+    subtitle: "Bind ISO 20022 FedNow UETR ($10M limit) with XRPL RLUSD tx_hash & optional escrow",
+    ts: [
+      'import { CosClient } from "crossriver-cos-sdk";',
+      '',
+      'const cos = new CosClient({',
+      '  environment: "sandbox", // or "simulator" | "production"',
+      '  clientId: process.env.COS_CLIENT_ID!,',
+      '  clientSecret: process.env.COS_CLIENT_SECRET!,',
+      '});',
+      '',
+      '// Leg 1: US Domestic FedNow (pacs.008 / pain.013 RFP, up to $10M, $0.045 fee)',
+      '// Leg 2: International RLUSD on XRPL (~3-5s finality, 10 drops XRP fee)',
+      'const settlement = await cos.payments.createCrossBorderSettlement({',
+      '  sourceSubledgerId: "sub_nova_01",',
+      '  corridor: "US_SG", // "US_SG" | "US_UK" | "US_EU" | "US_MX"',
+      '  fundingMode: "PACS_008", // or "PAIN_013_RFP" for Request for Payment',
+      '  amountCents: 12_500_000, // $125,000.00 (validated <= $10,000,000)',
+      '  recipientName: "Straits Precision Pte Ltd (Singapore)",',
+      '  destinationAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",',
+      '  destinationTag: 8841,',
+      '  escrowEnabled: false, // true for Wayspan-style XRPL Escrow lock',
+      '  remittanceData: "SG supplier invoice #INV-8841",',
+      '});',
+      '',
+      '// Unified cryptographic receipt binding Leg 1 + Leg 2',
+      'console.log({',
+      '  receiptId: settlement.receiptId,',
+      '  fednowUetr: settlement.uetr,',
+      '  xrplTxHash: settlement.xrplTxHash,',
+      '  ledgerIndex: settlement.ledgerIndex,',
+      '  receiptHash: settlement.receiptHash,',
+      '});',
+    ].join("\n"),
+    py: [
+      'import os',
+      'from crossriver_cos import CosClient, CosClientConfig',
+      '',
+      'with CosClient(',
+      '    CosClientConfig(',
+      '        environment="sandbox",',
+      '        client_id=os.environ["COS_CLIENT_ID"],',
+      '        client_secret=os.environ["COS_CLIENT_SECRET"],',
+      '    )',
+      ') as cos:',
+      '    # Leg 1: FedNow (pacs.008 / pain.013, up to $10M) -> Leg 2: XRPL RLUSD',
+      '    settlement = cos.payments.create_cross_border_settlement(',
+      '        source_subledger_id="sub_nova_01",',
+      '        corridor="US_SG",',
+      '        funding_mode="PACS_008",  # or "PAIN_013_RFP"',
+      '        amount_cents=12_500_000,  # $125,000.00',
+      '        recipient_name="Straits Precision Pte Ltd (Singapore)",',
+      '        destination_address="rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",',
+      '        destination_tag=8841,',
+      '        escrow_enabled=False,',
+      '        remittance_data="SG supplier invoice #INV-8841",',
+      '    )',
+      '    print(settlement.receipt_id, settlement.uetr, settlement.xrpl_tx_hash)',
     ].join("\n"),
   },
   subledger: {
@@ -187,7 +248,7 @@ const SNIPPETS: Record<SnippetKey, { title: string; subtitle: string; ts: string
   },
 };
 
-const SNIPPET_KEYS: SnippetKey[] = ["payout", "subledger", "webhook", "oauth"];
+const SNIPPET_KEYS: SnippetKey[] = ["payout", "crossborder", "subledger", "webhook", "oauth"];
 
 export function SdkCodeExplorer() {
   const [selectedKey, setSelectedKey] = useState<SnippetKey>("payout");

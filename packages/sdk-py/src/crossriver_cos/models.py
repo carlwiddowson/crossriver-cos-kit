@@ -156,3 +156,71 @@ class PaginatedResponse(CosModel, Generic[T]):
     next_cursor: str | None = None
     has_more: bool = False
     total: int | None = None
+
+FEDNOW_MAX_AMOUNT_CENTS = 1_000_000_000  # $10,000,000.00 FedNow network limit
+XRPL_RLUSD_ISSUER = "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De"
+
+CrossBorderCorridor = Literal["US_SG", "US_UK", "US_EU", "US_MX"]
+FedNowFundingMode = Literal["PACS_008", "PAIN_013_RFP"]
+CrossBorderSettlementStatus = Literal[
+    "pending_leg1", "leg1_settled", "leg2_escrowed", "settled", "failed"
+]
+
+
+class FedNowLeg(CosModel):
+    rail: Literal["FEDNOW"] = "FEDNOW"
+    message_type: Literal["pacs.008", "pain.013"]
+    funding_mode: FedNowFundingMode
+    uetr: str
+    fednow_message_id: str
+    rfp_id: str | None = None
+    sender_bank_name: str
+    sender_routing_number: str
+    subledger_id: str
+    subledger_account_number: str
+    amount_cents: int = Field(gt=0, le=FEDNOW_MAX_AMOUNT_CENTS)
+    network_fee_usd: str
+    status: Literal["settled", "pending", "failed"]
+    settled_at: str
+
+
+class XrplRlusdLeg(CosModel):
+    rail: Literal["XRPL_RLUSD"] = "XRPL_RLUSD"
+    network: Literal["XRPL"] = "XRPL"
+    currency: Literal["RLUSD"] = "RLUSD"
+    issuer: str
+    destination_address: str
+    destination_tag: int | None = None
+    recipient_name: str
+    amount_rlusd: str
+    xrpl_tx_hash: str
+    ledger_index: int = Field(gt=0)
+    network_fee_drops: str
+    escrow_enabled: bool = False
+    escrow_condition: str | None = None
+    escrow_sequence: int | None = None
+    status: Literal["settled", "escrowed", "pending", "failed"]
+    settled_at: str
+
+
+class CrossBorderSettlement(CosModel):
+    id: str
+    receipt_id: str
+    corridor: CrossBorderCorridor
+    idempotency_key: str
+    source_subledger_id: str
+    master_account_number: str
+    amount_cents: int = Field(gt=0, le=FEDNOW_MAX_AMOUNT_CENTS)
+    fee_cents: int = Field(ge=0)
+    currency: Literal["USD"] = "USD"
+    remittance_data: str | None = None
+    leg1_fed_now: FedNowLeg = Field(alias="leg1FedNow")
+    leg2_xrpl: XrplRlusdLeg = Field(alias="leg2Xrpl")
+    uetr: str
+    xrpl_tx_hash: str
+    ledger_index: int = Field(gt=0)
+    receipt_hash: str
+    total_settlement_ms: int = Field(gt=0)
+    status: CrossBorderSettlementStatus
+    created_at: str
+    settled_at: str | None = None

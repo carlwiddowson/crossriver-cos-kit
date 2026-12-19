@@ -215,3 +215,109 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   signal?: AbortSignal;
 }
+
+export const FEDNOW_MAX_AMOUNT_CENTS = 1_000_000_000; // $10,000,000.00 FedNow network limit
+export const XRPL_RLUSD_ISSUER = "rMxCKbEDwqr76QuheSUMdEGf4B9xJ8m5De";
+
+export const CrossBorderCorridorSchema = z.enum(["US_SG", "US_UK", "US_EU", "US_MX"]);
+export type CrossBorderCorridor = z.infer<typeof CrossBorderCorridorSchema>;
+
+export const FedNowFundingModeSchema = z.enum(["PACS_008", "PAIN_013_RFP"]);
+export type FedNowFundingMode = z.infer<typeof FedNowFundingModeSchema>;
+
+export const CrossBorderSettlementStatusSchema = z.enum([
+  "pending_leg1",
+  "leg1_settled",
+  "leg2_escrowed",
+  "settled",
+  "failed",
+]);
+export type CrossBorderSettlementStatus = z.infer<typeof CrossBorderSettlementStatusSchema>;
+
+export const FedNowLegSchema = z.object({
+  rail: z.literal("FEDNOW"),
+  messageType: z.enum(["pacs.008", "pain.013"]),
+  fundingMode: FedNowFundingModeSchema,
+  uetr: z.string(),
+  fednowMessageId: z.string(),
+  rfpId: z.string().optional(),
+  senderBankName: z.string(),
+  senderRoutingNumber: z.string(),
+  subledgerId: z.string(),
+  subledgerAccountNumber: z.string(),
+  amountCents: z.number().int().positive().max(FEDNOW_MAX_AMOUNT_CENTS),
+  networkFeeUsd: z.string(),
+  status: z.enum(["settled", "pending", "failed"]),
+  settledAt: z.string(),
+});
+export type FedNowLeg = z.infer<typeof FedNowLegSchema>;
+
+export const XrplRlusdLegSchema = z.object({
+  rail: z.literal("XRPL_RLUSD"),
+  network: z.literal("XRPL"),
+  currency: z.literal("RLUSD"),
+  issuer: z.string(),
+  destinationAddress: z.string().regex(/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/),
+  destinationTag: z.number().int().min(0).optional(),
+  recipientName: z.string(),
+  amountRlusd: z.string(),
+  xrplTxHash: z.string(),
+  ledgerIndex: z.number().int().positive(),
+  networkFeeDrops: z.string(),
+  escrowEnabled: z.boolean(),
+  escrowCondition: z.string().optional(),
+  escrowSequence: z.number().int().positive().optional(),
+  status: z.enum(["settled", "escrowed", "pending", "failed"]),
+  settledAt: z.string(),
+});
+export type XrplRlusdLeg = z.infer<typeof XrplRlusdLegSchema>;
+
+export const CrossBorderSettlementSchema = z.object({
+  id: z.string(),
+  receiptId: z.string(),
+  corridor: CrossBorderCorridorSchema,
+  idempotencyKey: z.string(),
+  sourceSubledgerId: z.string(),
+  masterAccountNumber: z.string(),
+  amountCents: z.number().int().positive().max(FEDNOW_MAX_AMOUNT_CENTS),
+  feeCents: z.number().int().min(0),
+  currency: z.literal("USD"),
+  remittanceData: z.string().max(140).optional(),
+  leg1FedNow: FedNowLegSchema,
+  leg2Xrpl: XrplRlusdLegSchema,
+  uetr: z.string(),
+  xrplTxHash: z.string(),
+  ledgerIndex: z.number().int().positive(),
+  receiptHash: z.string(),
+  totalSettlementMs: z.number().int().positive(),
+  status: CrossBorderSettlementStatusSchema,
+  createdAt: z.string(),
+  settledAt: z.string().nullable().optional(),
+});
+export type CrossBorderSettlement = z.infer<typeof CrossBorderSettlementSchema>;
+
+export const CreateCrossBorderSettlementInputSchema = z.object({
+  sourceSubledgerId: z.string().min(1),
+  corridor: CrossBorderCorridorSchema,
+  fundingMode: FedNowFundingModeSchema.default("PACS_008"),
+  amountCents: z
+    .number()
+    .int()
+    .positive()
+    .max(FEDNOW_MAX_AMOUNT_CENTS, "Amount exceeds FedNow $10,000,000 network limit"),
+  senderBankName: z.string().min(2).optional(),
+  senderRoutingNumber: z.string().length(9).optional(),
+  recipientName: z.string().min(1),
+  destinationAddress: z
+    .string()
+    .regex(/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/, "Destination must be a valid XRPL r-address"),
+  destinationTag: z.number().int().min(0).optional(),
+  issuer: z.string().min(25).optional(),
+  escrowEnabled: z.boolean().optional(),
+  escrowCondition: z.string().min(8).optional(),
+  remittanceData: z.string().max(140).optional(),
+  idempotencyKey: z.string().optional(),
+});
+export type CreateCrossBorderSettlementInput = z.input<
+  typeof CreateCrossBorderSettlementInputSchema
+>;

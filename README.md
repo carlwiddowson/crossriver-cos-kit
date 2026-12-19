@@ -84,6 +84,7 @@ In the demo you can explore:
 - **Overview & Master FBO**: The reconciled FBO balance, allocation ratio, rail status, and payout volume by rail.
 - **Subledger Hierarchy**: The Master FBO tree, virtual accounts for each creator or seller, instant funding, and a **Create Subledger** modal.
 - **Multi-Rail Instant Payouts**: A composer for RTP, FedNow, Same-Day ACH, ACH, Wire, and Stablecoin (RLUSD/USDC) payouts, with idempotency key controls.
+- **FedNow ↔ XRPL Cross-Border**: A dedicated two-leg settlement console (`US → SG`, `US → UK`, `US → EU`, `US → MX`) with live `$10M` FedNow limit validation, `pacs.008` / `pain.013` RFP funding modes, optional XRPL Escrow lock, a 4-stage timeline, and a unified receipt binding the FedNow `UETR` + XRPL `tx_hash` + `ledger_index` while emitting signed `payment.fednow.settled` and `payment.xrpl.rlusd.settled` webhooks.
 - **Webhook Playground & Inspector**: A live stream of HMAC-SHA256 signed events, a tamper-detection test, and event replay.
 - **SDK Code Explorer**: TypeScript and Python snippets for every operation, ready to copy.
 

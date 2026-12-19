@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
   signWebhookPayload,
   type Card,
@@ -9,6 +9,11 @@ import {
   type PaymentDestination,
   type PaymentRail,
   type Subledger,
+  FEDNOW_MAX_AMOUNT_CENTS,
+  XRPL_RLUSD_ISSUER,
+  type CrossBorderCorridor,
+  type CrossBorderSettlement,
+  type FedNowFundingMode,
   type WebhookEvent,
 } from "crossriver-cos-sdk";
 
@@ -91,9 +96,12 @@ interface SimulatorState {
   payments: Payment[];
   cards: Card[];
   webhookEvents: WebhookEvent[];
+  crossBorderSettlements: CrossBorderSettlement[];
   idempotencyMap: Map<string, Payment>;
+  crossBorderIdempotencyMap: Map<string, CrossBorderSettlement>;
   issuedTokens: Set<string>;
   nextAccountSeq: number;
+  nextLedgerIndex: number;
 }
 
 function createInitialState(): SimulatorState {
@@ -403,9 +411,12 @@ function createInitialState(): SimulatorState {
     payments,
     cards,
     webhookEvents: [],
+    crossBorderSettlements: [],
     idempotencyMap: new Map(payments.map((p) => [p.idempotencyKey, p])),
+    crossBorderIdempotencyMap: new Map(),
     issuedTokens: new Set(["cos_sim_bootstrap_token"]),
     nextAccountSeq: 1005,
+    nextLedgerIndex: 94821610,
   };
 
   // Seed initial signed webhook events matching the seeded payments
@@ -429,7 +440,275 @@ function createInitialState(): SimulatorState {
     });
   }
 
+  const seededCrossBorder: CrossBorderSettlement[] = [
+    buildCrossBorderRecord({
+      id: "cbs_sg_8841",
+      receiptId: "rcpt_fn_xrpl_sg8841",
+      corridor: "US_SG",
+      idempotencyKey: "idem_seed_cbs_sg_8841",
+      sourceSubledgerId: "sub_nova_01",
+      subledgerAccountNumber: "8900001001",
+      masterAccountNumber,
+      routingNumber,
+      fundingMode: "PACS_008",
+      amountCents: 12_500_000,
+      senderBankName: "Cross River Bank (COS FBO)",
+      senderRoutingNumber: routingNumber,
+      recipientName: "Straits Precision Pte Ltd (Singapore)",
+      destinationAddress: "rPT1Sjq2YGrBMTttX4GZHjKu9dyfzbpAYe",
+      destinationTag: 8841,
+      issuer: XRPL_RLUSD_ISSUER,
+      escrowEnabled: false,
+      remittanceData: "SG supplier invoice #INV-8841 • FedNow -> XRPL RLUSD",
+      uetr: "8a562c67-ca16-48ba-b074-65581be6f001",
+      fednowMessageId: "FN20261219021214891008841",
+      xrplTxHash: "9B4E7C12D0F83A61E24C8B901F7D5A34E9B01C2D4F6A8E10B3C5D7E9F1A2B4C6",
+      ledgerIndex: 94821405,
+      totalSettlementMs: 3680,
+      createdAt: iso(42),
+    }),
+    buildCrossBorderRecord({
+      id: "cbs_uk_4401",
+      receiptId: "rcpt_fn_xrpl_uk4401",
+      corridor: "US_UK",
+      idempotencyKey: "idem_seed_cbs_uk_4401",
+      sourceSubledgerId: "sub_apex_02",
+      subledgerAccountNumber: "8900001002",
+      masterAccountNumber,
+      routingNumber,
+      fundingMode: "PAIN_013_RFP",
+      rfpId: "rfp_fn_20261219_4401",
+      amountCents: 24_850_000,
+      senderBankName: "Cross River Bank (COS FBO)",
+      senderRoutingNumber: routingNumber,
+      recipientName: "Thames Metals Clearing Ltd (London)",
+      destinationAddress: "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh",
+      destinationTag: 44012,
+      issuer: XRPL_RLUSD_ISSUER,
+      escrowEnabled: true,
+      escrowCondition: "A0258020E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855810100",
+      escrowSequence: 40192,
+      remittanceData: "Wayspan wholesale commodity escrow #WS-4401",
+      uetr: "b29a4f88-1122-4c3d-9e8f-1234567890ab",
+      fednowMessageId: "FN20261219021214891004401",
+      xrplTxHash: "F0E1D2C3B4A5968778695A4B3C2D1E0F44A1B2C3D4E5F60718293A4B5C6D7E8F",
+      ledgerIndex: 94821512,
+      totalSettlementMs: 4190,
+      createdAt: iso(19),
+    }),
+    buildCrossBorderRecord({
+      id: "cbs_eu_1020",
+      receiptId: "rcpt_fn_xrpl_eu1020",
+      corridor: "US_EU",
+      idempotencyKey: "idem_seed_cbs_eu_1020",
+      sourceSubledgerId: "sub_blueridge_04",
+      subledgerAccountNumber: "8900001004",
+      masterAccountNumber,
+      routingNumber,
+      fundingMode: "PACS_008",
+      amountCents: 7_500_000,
+      senderBankName: "Cross River Bank (COS FBO)",
+      senderRoutingNumber: routingNumber,
+      recipientName: "NordVault Treasury GmbH (Frankfurt)",
+      destinationAddress: "rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH",
+      destinationTag: 10209,
+      issuer: XRPL_RLUSD_ISSUER,
+      escrowEnabled: false,
+      remittanceData: "EU MiCA treasury liquidity sweep • RLUSD",
+      uetr: "5f14c8e0-77a9-4d21-83b5-9c0d1e2f3a4b",
+      fednowMessageId: "FN20261219021214891001020",
+      xrplTxHash: "3C8F1A9E5B2D7406C8E1A3F5B7D902468ACE13579BDF2468ACE013579BDF2468",
+      ledgerIndex: 94821588,
+      totalSettlementMs: 3410,
+      createdAt: iso(8),
+    }),
+  ];
+
+  state.crossBorderSettlements = seededCrossBorder;
+  for (const s of seededCrossBorder) {
+    state.crossBorderIdempotencyMap.set(s.idempotencyKey, s);
+  }
+  for (const s of [...seededCrossBorder].reverse()) {
+    emitCrossBorderWebhooks(state, s);
+  }
+
   return state;
+}
+
+function computeReceiptHash(params: {
+  receiptId: string;
+  uetr: string;
+  xrplTxHash: string;
+  ledgerIndex: number;
+  amountCents: number;
+  sourceSubledgerId: string;
+  destinationAddress: string;
+}): string {
+  return createHash("sha256")
+    .update(
+      [
+        params.receiptId,
+        params.uetr,
+        params.xrplTxHash,
+        String(params.ledgerIndex),
+        String(params.amountCents),
+        params.sourceSubledgerId,
+        params.destinationAddress,
+      ].join("|")
+    )
+    .digest("hex");
+}
+
+function buildCrossBorderRecord(params: {
+  id: string;
+  receiptId: string;
+  corridor: CrossBorderCorridor;
+  idempotencyKey: string;
+  sourceSubledgerId: string;
+  subledgerAccountNumber: string;
+  masterAccountNumber: string;
+  routingNumber: string;
+  fundingMode: FedNowFundingMode;
+  rfpId?: string;
+  amountCents: number;
+  senderBankName: string;
+  senderRoutingNumber: string;
+  recipientName: string;
+  destinationAddress: string;
+  destinationTag?: number;
+  issuer: string;
+  escrowEnabled: boolean;
+  escrowCondition?: string;
+  escrowSequence?: number;
+  remittanceData?: string;
+  uetr: string;
+  fednowMessageId: string;
+  xrplTxHash: string;
+  ledgerIndex: number;
+  totalSettlementMs: number;
+  createdAt: string;
+}): CrossBorderSettlement {
+  const isRfp = params.fundingMode === "PAIN_013_RFP";
+  const feeCents = isRfp ? 6 : 5; // $0.045 FedNow (+ $0.01 RFP) rounded to integral cents for FBO accounting
+  const networkFeeUsd = isRfp ? "0.055" : "0.045";
+  const createdMs = new Date(params.createdAt).getTime();
+  const leg1SettledAt = new Date(createdMs + 1150).toISOString();
+  const leg2SettledAt = new Date(createdMs + params.totalSettlementMs).toISOString();
+  const receiptHash = computeReceiptHash({
+    receiptId: params.receiptId,
+    uetr: params.uetr,
+    xrplTxHash: params.xrplTxHash,
+    ledgerIndex: params.ledgerIndex,
+    amountCents: params.amountCents,
+    sourceSubledgerId: params.sourceSubledgerId,
+    destinationAddress: params.destinationAddress,
+  });
+
+  return {
+    id: params.id,
+    receiptId: params.receiptId,
+    corridor: params.corridor,
+    idempotencyKey: params.idempotencyKey,
+    sourceSubledgerId: params.sourceSubledgerId,
+    masterAccountNumber: params.masterAccountNumber,
+    amountCents: params.amountCents,
+    feeCents,
+    currency: "USD",
+    remittanceData: params.remittanceData,
+    leg1FedNow: {
+      rail: "FEDNOW",
+      messageType: isRfp ? "pain.013" : "pacs.008",
+      fundingMode: params.fundingMode,
+      uetr: params.uetr,
+      fednowMessageId: params.fednowMessageId,
+      rfpId: isRfp ? params.rfpId ?? `rfp_${randomUUID().slice(0, 8)}` : undefined,
+      senderBankName: params.senderBankName,
+      senderRoutingNumber: params.senderRoutingNumber,
+      subledgerId: params.sourceSubledgerId,
+      subledgerAccountNumber: params.subledgerAccountNumber,
+      amountCents: params.amountCents,
+      networkFeeUsd,
+      status: "settled",
+      settledAt: leg1SettledAt,
+    },
+    leg2Xrpl: {
+      rail: "XRPL_RLUSD",
+      network: "XRPL",
+      currency: "RLUSD",
+      issuer: params.issuer,
+      destinationAddress: params.destinationAddress,
+      destinationTag: params.destinationTag,
+      recipientName: params.recipientName,
+      amountRlusd: (params.amountCents / 100).toFixed(2),
+      xrplTxHash: params.xrplTxHash,
+      ledgerIndex: params.ledgerIndex,
+      networkFeeDrops: "10",
+      escrowEnabled: params.escrowEnabled,
+      escrowCondition: params.escrowEnabled
+        ? params.escrowCondition ??
+          `A0258020${createHash("sha256").update(params.uetr).digest("hex").toUpperCase()}810100`
+        : undefined,
+      escrowSequence: params.escrowEnabled ? params.escrowSequence ?? 40200 : undefined,
+      status: params.escrowEnabled ? "escrowed" : "settled",
+      settledAt: leg2SettledAt,
+    },
+    uetr: params.uetr,
+    xrplTxHash: params.xrplTxHash,
+    ledgerIndex: params.ledgerIndex,
+    receiptHash,
+    totalSettlementMs: params.totalSettlementMs,
+    status: params.escrowEnabled ? "leg2_escrowed" : "settled",
+    createdAt: params.createdAt,
+    settledAt: leg2SettledAt,
+  };
+}
+
+function emitCrossBorderWebhooks(state: SimulatorState, s: CrossBorderSettlement): void {
+  emitWebhook(state, {
+    eventType: "payment.fednow.settled",
+    resourceType: "cross_border_settlement",
+    resourceId: s.id,
+    data: {
+      settlementId: s.id,
+      receiptId: s.receiptId,
+      corridor: s.corridor,
+      leg: "LEG_1_FEDNOW",
+      messageType: s.leg1FedNow.messageType,
+      uetr: s.uetr,
+      fednowMessageId: s.leg1FedNow.fednowMessageId,
+      rfpId: s.leg1FedNow.rfpId,
+      amountCents: s.amountCents,
+      networkFeeUsd: s.leg1FedNow.networkFeeUsd,
+      sourceSubledgerId: s.sourceSubledgerId,
+    },
+    createdAt: s.leg1FedNow.settledAt,
+  });
+
+  emitWebhook(state, {
+    eventType: s.leg2Xrpl.escrowEnabled
+      ? "payment.xrpl.rlusd.escrowed"
+      : "payment.xrpl.rlusd.settled",
+    resourceType: "cross_border_settlement",
+    resourceId: s.id,
+    data: {
+      settlementId: s.id,
+      receiptId: s.receiptId,
+      corridor: s.corridor,
+      leg: "LEG_2_XRPL_RLUSD",
+      currency: "RLUSD",
+      issuer: s.leg2Xrpl.issuer,
+      destinationAddress: s.leg2Xrpl.destinationAddress,
+      destinationTag: s.leg2Xrpl.destinationTag,
+      amountRlusd: s.leg2Xrpl.amountRlusd,
+      uetr: s.uetr,
+      xrplTxHash: s.xrplTxHash,
+      ledgerIndex: s.ledgerIndex,
+      networkFeeDrops: s.leg2Xrpl.networkFeeDrops,
+      escrowEnabled: s.leg2Xrpl.escrowEnabled,
+      receiptHash: s.receiptHash,
+    },
+    createdAt: s.leg2Xrpl.settledAt,
+  });
 }
 
 function emitWebhook(
@@ -742,4 +1021,114 @@ export function replaySimulatorWebhook(eventId: string): WebhookEvent {
   };
   state.webhookEvents.unshift(replayed);
   return replayed;
+}
+
+export function createSimulatorCrossBorderSettlement(input: {
+  sourceSubledgerId: string;
+  corridor: CrossBorderCorridor;
+  fundingMode?: FedNowFundingMode;
+  amountCents: number;
+  senderBankName?: string;
+  senderRoutingNumber?: string;
+  recipientName: string;
+  destinationAddress: string;
+  destinationTag?: number;
+  issuer?: string;
+  escrowEnabled?: boolean;
+  escrowCondition?: string;
+  remittanceData?: string;
+  idempotencyKey: string;
+}): CrossBorderSettlement {
+  const state = getSimulatorState();
+
+  const existing = state.crossBorderIdempotencyMap.get(input.idempotencyKey);
+  if (existing) {
+    return existing;
+  }
+
+  if (!Number.isInteger(input.amountCents) || input.amountCents <= 0) {
+    throw new Error("amountCents must be a positive integer");
+  }
+  if (input.amountCents > FEDNOW_MAX_AMOUNT_CENTS) {
+    throw new Error("Amount exceeds FedNow $10,000,000.00 network limit");
+  }
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(input.destinationAddress)) {
+    throw new Error("Destination must be a valid XRPL r-address");
+  }
+
+  const sub = state.subledgers.find((s) => s.id === input.sourceSubledgerId);
+  if (!sub) {
+    throw new Error(`Source subledger ${input.sourceSubledgerId} not found`);
+  }
+
+  const fundingMode: FedNowFundingMode = input.fundingMode ?? "PACS_008";
+  const feeCents = fundingMode === "PAIN_013_RFP" ? 6 : 5;
+  const totalDebit = input.amountCents + feeCents;
+  if (sub.availableBalanceCents < totalDebit) {
+    throw new Error(
+      `Insufficient available balance in ${sub.title} (need ${(totalDebit / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })}, available ${(sub.availableBalanceCents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" })})`
+    );
+  }
+
+  const createdAt = new Date().toISOString();
+  sub.balanceCents -= totalDebit;
+  sub.availableBalanceCents -= totalDebit;
+
+  const id = `cbs_${randomUUID().slice(0, 10)}`;
+  const receiptId = `rcpt_fn_xrpl_${randomUUID().slice(0, 8)}`;
+  const uetr = randomUUID();
+  const dateStamp = createdAt.slice(0, 10).replace(/-/g, "");
+  const fednowMessageId = `FN${dateStamp}${sub.routingNumber}${Math.floor(100000 + Math.random() * 899999)}`;
+  const xrplTxHash = randomBytes(32).toString("hex").toUpperCase();
+  const ledgerIndex = state.nextLedgerIndex++;
+  const totalSettlementMs = 3250 + Math.floor(Math.random() * 1450);
+
+  const settlement = buildCrossBorderRecord({
+    id,
+    receiptId,
+    corridor: input.corridor,
+    idempotencyKey: input.idempotencyKey,
+    sourceSubledgerId: sub.id,
+    subledgerAccountNumber: sub.accountNumber,
+    masterAccountNumber: sub.masterAccountNumber,
+    routingNumber: sub.routingNumber,
+    fundingMode,
+    amountCents: input.amountCents,
+    senderBankName: input.senderBankName ?? "Cross River Bank (COS FBO)",
+    senderRoutingNumber: input.senderRoutingNumber ?? sub.routingNumber,
+    recipientName: input.recipientName,
+    destinationAddress: input.destinationAddress,
+    destinationTag: input.destinationTag,
+    issuer: input.issuer ?? XRPL_RLUSD_ISSUER,
+    escrowEnabled: Boolean(input.escrowEnabled),
+    escrowCondition: input.escrowCondition,
+    escrowSequence: input.escrowEnabled ? 40200 + state.crossBorderSettlements.length : undefined,
+    remittanceData: input.remittanceData,
+    uetr,
+    fednowMessageId,
+    xrplTxHash,
+    ledgerIndex,
+    totalSettlementMs,
+    createdAt,
+  });
+
+  state.crossBorderSettlements.unshift(settlement);
+  state.crossBorderIdempotencyMap.set(input.idempotencyKey, settlement);
+
+  state.ledgerEntries.unshift({
+    id: `le_${randomUUID().slice(0, 10)}`,
+    subledgerId: sub.id,
+    paymentId: settlement.id,
+    direction: "debit",
+    amountCents: totalDebit,
+    balanceAfterCents: sub.balanceCents,
+    description: `FedNow <-> XRPL RLUSD (${input.corridor.replace("_", "->")}) to ${input.recipientName}`,
+    rail: "FEDNOW",
+    createdAt,
+  });
+
+  reconcileMasterAccount(state);
+  emitCrossBorderWebhooks(state, settlement);
+
+  return settlement;
 }

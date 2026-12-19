@@ -14,6 +14,7 @@ export default function HomePage() {
         masterOverview,
         subledgers: state.subledgers,
         payments: state.payments,
+        crossBorderSettlements: state.crossBorderSettlements,
         webhookEvents: state.webhookEvents,
       }}
     />
