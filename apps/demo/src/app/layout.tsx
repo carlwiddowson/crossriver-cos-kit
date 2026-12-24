@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { StaticDemoApiBridge } from "@/components/StaticDemoApiBridge";
 
 export const metadata: Metadata = {
   title: "Cross River COS Kit — Real-Time FBO Subledgers & Multi-Rail Payouts",
@@ -23,6 +24,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-[#060C10] text-[#F1F6F7] antialiased selection:bg-[#2563EB]/30 selection:text-white">
+        <StaticDemoApiBridge />
         {children}
       </body>
     </html>

@@ -10,7 +10,8 @@
     "build:ts": "npm --prefix packages/sdk-ts run build",
     "test:py": "packages/sdk-py/.venv/bin/pytest -v packages/sdk-py/tests",
     "build:demo": "npm --prefix apps/demo run build",
-    "dev:demo": "npm --prefix apps/demo run dev"
+    "dev:demo": "npm --prefix apps/demo run dev",
+    "build:pages": "npm --prefix packages/sdk-ts run build && npm --prefix apps/demo run build:pages"
   },
   "engines": {
     "node": ">=18.18"

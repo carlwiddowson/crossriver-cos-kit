@@ -6,6 +6,8 @@
 [![TypeScript SDK](https://img.shields.io/badge/TypeScript-SDK%20v0.1.0-065F9A.svg)](./packages/sdk-ts)
 [![Python SDK](https://img.shields.io/badge/Python-SDK%20v0.1.0-064E3B.svg)](./packages/sdk-py)
 
+**Live demo:** [https://carlwiddowson.github.io/crossriver-cos-kit/](https://carlwiddowson.github.io/crossriver-cos-kit/)
+
 ![FedNow to XRPL RLUSD Two-Leg Cross-Border Settlement](./qa-screenshots/06-fednow-xrpl.png)
 
 ---
@@ -76,6 +78,8 @@ npm run dev     # starts the demo at http://localhost:3000
 ```
 
 Then open [http://localhost:3000](http://localhost:3000).
+
+Or try the hosted version: [https://carlwiddowson.github.io/crossriver-cos-kit/](https://carlwiddowson.github.io/crossriver-cos-kit/). GitHub Pages can only serve static files, so in that build the demo's `/api/demo/*` calls are answered inside your browser by the same TypeScript SDK and COS simulator (`npm run build:pages`). Each visitor gets their own simulator state, and the normal Node server build is unchanged.
 
 Prefer explicit commands? These do the same thing:
 
@@ -261,6 +265,7 @@ crossriver-cos-kit/
 | `npm run test:py` | Runs the Python SDK tests using `packages/sdk-py/.venv` |
 | `npm run build:demo` | Production build of the demo app |
 | `npm run dev:demo` | Starts the demo app without rebuilding the SDK |
+| `npm run build:pages` | Builds the static GitHub Pages export into `apps/demo/out` |
 
 ---
 

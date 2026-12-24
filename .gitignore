@@ -10,3 +10,6 @@ __pycache__/
 *.egg-info/
 *.tsbuildinfo
 .DS_Store
+out/
+.next-pages/
+.api-stash/
